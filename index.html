@@ -173,6 +173,20 @@
   .tx-amt { font-size: 13px; font-weight: 800; text-align: right; white-space: nowrap; }
   .tx-amt.inc { color: var(--green); }
   .tx-amt.exp { color: var(--ink); }
+  .emoji-btn {
+    width: 34px; height: 34px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+    display: inline-grid; place-items: center; font-size: 16px; flex-shrink: 0;
+  }
+  .emoji-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .emoji-opt {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+    font-size: 20px; display: grid; place-items: center;
+  }
+  .mini-act {
+    padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700;
+    background: var(--bg); border: 1px solid var(--line); color: var(--ink);
+  }
+  .mini-act.del { color: var(--red); }
 
   /* CHIPS & BUTTONS */
   .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -279,10 +293,21 @@
 
   <!-- TAB 1: BULANAN -->
   <section id="page-bulanan" class="page active">
+    <div class="card" style="padding:14px 16px;background:linear-gradient(135deg,#18181c 0%,#2d2825 100%);color:#fff;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#fce883;letter-spacing:0.05em;text-transform:uppercase;">Total Uang &amp; Aset Kamu</div>
+          <div id="totalAssetsVal" style="font-size:24px;font-weight:800;margin-top:2px;">Rp0</div>
+          <div id="totalAssetsSub" style="font-size:11px;color:#d6cfc2;margin-top:2px;">Dompet + Cash + Target Tabungan</div>
+        </div>
+        <span style="padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:11px;font-weight:700;">Semua Kantong</span>
+      </div>
+    </div>
+
     <div class="hero-card">
       <div class="hero-top">
         <div>
-          <div class="hero-kicker">Jatah Aman Hari Ini</div>
+          <div class="hero-kicker" id="dailySafeKicker">Jatah Aman Hari Ini</div>
           <div class="hero-num" id="dailySafeVal">Rp0 / hari</div>
           <div class="muted" id="dailySafeSub">Sisa budget bulan ini dibagi sisa hari</div>
         </div>
@@ -294,7 +319,7 @@
           <div class="hs-val inc" id="sumIncome">Rp0</div>
         </div>
         <div>
-          <div class="hs-lbl">Pengeluaran</div>
+          <div class="hs-lbl">Keluar &amp; Cicilan</div>
           <div class="hs-val exp" id="sumExpense">Rp0</div>
         </div>
         <div>
@@ -315,7 +340,10 @@
 
       <div class="card">
         <div class="card-head">
-          <div class="card-title">Saldo Rekening &amp; E-Wallet</div>
+          <div>
+            <div class="card-title">Saldo Rekening &amp; E-Wallet</div>
+            <div class="muted" id="totalAccountsTag">Total Dompet: Rp0</div>
+          </div>
           <button type="button" class="muted" style="font-weight:700;color:var(--terra)" onclick="goTab('atur')">Atur ›</button>
         </div>
         <div id="accountBoxes" class="acc-grid"></div>
@@ -412,9 +440,28 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">Atur Limit Budget Kategori</div>
+        <div class="card-title">Atur Rekening &amp; Dompet</div>
       </div>
-      <div id="editBudgetsList"></div>
+      <div id="editAccountsList" style="margin-bottom:12px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="newAccIconBtn" class="emoji-btn" style="width:42px;height:42px;font-size:20px;" onclick="openEmojiPicker('newAcc')">💳</button>
+        <input id="newAccName" class="txt-input" style="flex:1;min-width:120px;" placeholder="Nama dompet (misal: SeaBank)" />
+        <input id="newAccBal" class="txt-input" type="text" inputmode="numeric" style="width:120px;text-align:right;" placeholder="Saldo awal" oninput="fmtInput(this)" />
+        <button type="button" class="btn btn-primary" style="padding:9px 14px;" onclick="addAccount()">＋ Tambah</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Atur Kategori &amp; Limit Budget</div>
+      </div>
+      <div id="editBudgetsList" style="margin-bottom:12px;"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="newCatIconBtn" class="emoji-btn" style="width:42px;height:42px;font-size:20px;" onclick="openEmojiPicker('newCat')">📌</button>
+        <input id="newCatName" class="txt-input" style="flex:1;min-width:120px;" placeholder="Kategori baru (misal: Skincare)" />
+        <input id="newCatBud" class="txt-input" type="text" inputmode="numeric" style="width:120px;text-align:right;" placeholder="Limit/bln" oninput="fmtInput(this)" />
+        <button type="button" class="btn btn-primary" style="padding:9px 14px;" onclick="addCategory()">＋ Tambah</button>
+      </div>
     </div>
   </section>
 </div>
@@ -460,7 +507,7 @@
 
     <div class="field">
       <label>Nominal (Rp)</label>
-      <input id="mAmount" class="amt-input" type="number" inputmode="numeric" placeholder="0" />
+      <input id="mAmount" class="amt-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" />
     </div>
 
     <button type="button" id="voiceBtn" class="btn btn-butter btn-block" style="margin-bottom:13px;" onclick="startVoice()">
@@ -505,25 +552,25 @@
   </div>
 </div>
 
-<!-- MODAL: TAMBAH TARGET -->
+<!-- MODAL: TAMBAH / EDIT TARGET -->
 <div id="goalModal" class="modal" onclick="if(event.target===this)closeModal('goalModal')">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h3>Tambah Target Tabungan</h3>
+      <h3 id="goalModalTitle">Tambah Target Tabungan</h3>
       <button type="button" class="close-btn" onclick="closeModal('goalModal')">✕</button>
     </div>
     <div class="field"><label>Nama Target</label><input id="gName" class="txt-input" placeholder="contoh: Dana Darurat / DP Rumah" /></div>
-    <div class="field"><label>Target Nominal (Rp)</label><input id="gTarget" class="amt-input" type="number" inputmode="numeric" placeholder="10000000" /></div>
-    <div class="field"><label>Sudah Terkumpul (Rp)</label><input id="gSaved" class="amt-input" type="number" inputmode="numeric" placeholder="0" /></div>
+    <div class="field"><label>Target Nominal (Rp)</label><input id="gTarget" class="amt-input" type="text" inputmode="numeric" placeholder="10.000.000" oninput="fmtInput(this)" /></div>
+    <div class="field"><label>Sudah Terkumpul (Rp)</label><input id="gSaved" class="amt-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" /></div>
     <button type="button" class="btn btn-primary btn-block" onclick="saveNewGoal()">Simpan Target</button>
   </div>
 </div>
 
-<!-- MODAL: TAMBAH HUTANG -->
+<!-- MODAL: TAMBAH / EDIT HUTANG -->
 <div id="debtModal" class="modal" onclick="if(event.target===this)closeModal('debtModal')">
   <div class="modal-sheet">
     <div class="modal-head">
-      <h3>Tambah Hutang / Piutang</h3>
+      <h3 id="debtModalTitle">Tambah Hutang / Piutang</h3>
       <button type="button" class="close-btn" onclick="closeModal('debtModal')">✕</button>
     </div>
     <div class="field"><label>Nama Hutang / Cicilan</label><input id="dName" class="txt-input" placeholder="contoh: Cicilan Laptop / Pinjam Teman" /></div>
@@ -534,9 +581,25 @@
         <button type="button" class="chip" id="dKindP" onclick="window._dKind='piutang';this.classList.add('active');document.getElementById('dKindH').classList.remove('active')">Piutang (Orang Pinjam)</button>
       </div>
     </div>
-    <div class="field"><label>Total Nominal (Rp)</label><input id="dTotal" class="amt-input" type="number" inputmode="numeric" placeholder="3000000" /></div>
+    <div class="field"><label>Total Nominal (Rp)</label><input id="dTotal" class="amt-input" type="text" inputmode="numeric" placeholder="3.000.000" oninput="fmtInput(this)" /></div>
+    <div class="field"><label>Sudah Dibayar (Rp)</label><input id="dPaid" class="amt-input" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" /></div>
     <div class="field"><label>Jatuh Tempo (opsional)</label><input id="dDue" class="txt-input" type="date" /></div>
     <button type="button" class="btn btn-primary btn-block" onclick="saveNewDebt()">Simpan</button>
+  </div>
+</div>
+
+<!-- MODAL: PILIH EMOJI -->
+<div id="emojiModal" class="modal" onclick="if(event.target===this)closeModal('emojiModal')">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3>Pilih Ikon / Emoji</h3>
+      <button type="button" class="close-btn" onclick="closeModal('emojiModal')">✕</button>
+    </div>
+    <div id="emojiGrid" class="emoji-grid" style="margin-bottom:14px;"></div>
+    <div style="display:flex;gap:8px;">
+      <input id="customEmojiInp" class="txt-input" placeholder="Atau ketik emoji lain..." />
+      <button type="button" class="btn btn-primary" onclick="pickEmoji(document.getElementById('customEmojiInp').value)">Pakai</button>
+    </div>
   </div>
 </div>
 
@@ -545,6 +608,11 @@
 <script>
 const STORE_KEY = 'keuanganku_v4_app';
 const fmt = n => 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+function parseNum(v) { return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
+function fmtInput(el) {
+  const digits = String(el.value || '').replace(/[^\d]/g, '');
+  el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+}
 let curMonth = new Date();
 let activeTab = 'bulanan';
 let simExtra = 0;
@@ -613,20 +681,7 @@ function toast(msg) {
 
 function shiftMonth(delta) {
   curMonth = new Date(curMonth.getFullYear(), curMonth.getMonth() + delta, 1);
-  function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
-}
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
-}
-
-renderAll();
+  renderAll();
 }
 
 function goTab(tab) {
@@ -662,18 +717,22 @@ function renderBulanan() {
   const txns = DATA.transactions.filter(t => (t.date || '').startsWith(ym)).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const income = txns.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
   const expense = txns.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-  const net = income - expense;
+  const debtPaid = txns.filter(t => t.type === 'debt_pay').reduce((s, t) => s + Number(t.amount), 0);
+  const goalSaved = txns.filter(t => t.type === 'goal').reduce((s, t) => s + Number(t.amount), 0);
+  const outTotal = expense + debtPaid;
+  const net = income - expense - debtPaid - goalSaved;
 
   document.getElementById('sumIncome').textContent = fmt(income);
-  document.getElementById('sumExpense').textContent = fmt(expense);
+  document.getElementById('sumExpense').textContent = fmt(outTotal);
   document.getElementById('sumNet').textContent = fmt(net);
 
-  // Jatah Aman Hari Ini (khusus budget harian/variabel, di luar Tagihan & Kos)
+  // Jatah Aman Hari Ini (khusus kategori yang punya limit > 0, di luar Tagihan & Kos)
   const expCats = DATA.categories.filter(c => c.type === 'expense');
+  const budgetedCats = expCats.filter(c => c.id !== 'bills' && Number(c.budget || 0) > 0);
   const totalBudget = expCats.reduce((s, c) => s + Number(c.budget || 0), 0);
-  const dailyCats = expCats.filter(c => c.id !== 'bills');
-  const dailyBudgetCap = dailyCats.reduce((s, c) => s + Number(c.budget || 0), 0);
-  const dailyUsed = txns.filter(t => t.type === 'expense' && t.categoryId !== 'bills').reduce((s, t) => s + Number(t.amount), 0);
+  const dailyBudgetCap = budgetedCats.reduce((s, c) => s + Number(c.budget || 0), 0);
+  const budgetedIds = new Set(budgetedCats.map(c => c.id));
+  const dailyUsed = txns.filter(t => t.type === 'expense' && budgetedIds.has(t.categoryId)).reduce((s, t) => s + Number(t.amount), 0);
   const now = new Date();
   const daysInMonth = new Date(curMonth.getFullYear(), curMonth.getMonth() + 1, 0).getDate();
   const isNow = curMonth.getFullYear() === now.getFullYear() && curMonth.getMonth() === now.getMonth();
@@ -681,30 +740,48 @@ function renderBulanan() {
   const remDailyBudget = dailyBudgetCap - dailyUsed;
   const dailySafe = Math.max(0, Math.round(remDailyBudget / remDays));
 
+  const mName = curMonth.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  document.getElementById('dailySafeKicker').textContent = isNow ? 'Jatah Aman Hari Ini' : `Estimasi Budget Harian (${mName})`;
   document.getElementById('dailySafeVal').textContent = fmt(dailySafe) + ' / hari';
-  document.getElementById('dailySafeSub').textContent = `Sisa budget harian ${fmt(Math.max(0, remDailyBudget))} ÷ ${remDays} hari tersisa (di luar Tagihan)`;
+  document.getElementById('dailySafeSub').textContent = isNow
+    ? `Sisa budget harian ${fmt(Math.max(0, remDailyBudget))} ÷ ${remDays} hari tersisa`
+    : `Rata-rata budget harian ${fmt(dailyBudgetCap)} ÷ ${daysInMonth} hari`;
   const bdg = document.getElementById('dailySafeBadge');
   if (remDailyBudget <= 0) { bdg.className = 'badge badge-red'; bdg.textContent = 'Over Budget 🚨'; }
   else if (dailySafe < 60000) { bdg.className = 'badge badge-warn'; bdg.textContent = 'Hemat Dikit ⚠️'; }
   else { bdg.className = 'badge badge-green'; bdg.textContent = 'Aman Dipakai ✅'; }
 
-  // Budget per kategori
+  // Budget per kategori (+ tampilkan ringkasan Cicilan & Tabungan bulan ini)
   const pctTotal = totalBudget ? Math.round((expense / totalBudget) * 100) : 0;
   document.getElementById('budgetSummaryTag').textContent = `${pctTotal}% terpakai`;
-  document.getElementById('budgetList').innerHTML = expCats.map(c => {
+  const catRows = expCats.map(c => {
     const used = txns.filter(t => t.type === 'expense' && t.categoryId === c.id).reduce((s, t) => s + Number(t.amount), 0);
-    const pct = c.budget ? Math.min(100, Math.round((used / c.budget) * 100)) : 0;
-    const cls = used > c.budget ? 'over' : (pct >= 80 ? '' : 'green');
+    const hasLimit = Number(c.budget || 0) > 0;
+    const pct = hasLimit ? Math.min(100, Math.round((used / c.budget) * 100)) : 0;
+    const cls = hasLimit && used > c.budget ? 'over' : (pct >= 80 ? '' : 'green');
     return `
       <div class="prog-row">
         <div class="prog-top">
           <span>${c.icon} ${c.name}</span>
-          <span><b>${fmt(used)}</b> <span class="muted">/ ${fmt(c.budget)}</span></span>
+          <span><b>${fmt(used)}</b> ${hasLimit ? `<span class="muted">/ ${fmt(c.budget)}</span>` : '<span class="muted">(tanpa limit)</span>'}</span>
         </div>
-        <div class="prog-track"><div class="prog-fill ${cls}" style="width:${pct}%"></div></div>
+        ${hasLimit ? `<div class="prog-track"><div class="prog-fill ${cls}" style="width:${pct}%"></div></div>` : ''}
       </div>
     `;
   }).join('');
+  const extraRows = `
+    ${debtPaid > 0 ? `<div class="prog-row"><div class="prog-top"><span>💳 Bayar Cicilan &amp; Hutang</span><span><b>${fmt(debtPaid)}</b></span></div><div class="prog-track"><div class="prog-fill" style="width:100%"></div></div></div>` : ''}
+    ${goalSaved > 0 ? `<div class="prog-row"><div class="prog-top"><span>🎯 Ditabung ke Target</span><span><b>${fmt(goalSaved)}</b></span></div><div class="prog-track"><div class="prog-fill green" style="width:100%"></div></div></div>` : ''}
+  `;
+  document.getElementById('budgetList').innerHTML = catRows + extraRows;
+
+  // Total Aset (Semua Dompet + Cash + Total Target Tabungan)
+  const totalWalletBal = DATA.accounts.reduce((s, a) => s + accBalance(a.id), 0);
+  const totalGoalSaved = DATA.goals.reduce((s, g) => s + Number(g.saved || 0), 0);
+  const totalAssets = totalWalletBal + totalGoalSaved;
+  document.getElementById('totalAssetsVal').textContent = fmt(totalAssets);
+  document.getElementById('totalAssetsSub').textContent = `Dompet & Cash ${fmt(totalWalletBal)} + Tabungan ${fmt(totalGoalSaved)}`;
+  document.getElementById('totalAccountsTag').textContent = `Total Dompet: ${fmt(totalWalletBal)}`;
 
   // Rekening
   document.getElementById('accountBoxes').innerHTML = DATA.accounts.map(a => `
@@ -742,7 +819,10 @@ function renderBulanan() {
             <div class="tx-sub">${t.date} • ${acc?.name || ''}</div>
           </div>
         </div>
-        <div class="tx-amt ${isInc ? 'inc' : 'exp'}">${isInc ? '+' : '-'}${fmt(t.amount)}</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="tx-amt ${isInc ? 'inc' : 'exp'}">${isInc ? '+' : '-'}${fmt(t.amount)}</div>
+          <button type="button" class="mini-act del" title="Hapus catatan" onclick="delTx('${t.id}')">✕</button>
+        </div>
       </div>
     `;
   }).join('') : '<div class="muted" style="padding:12px 0;">Belum ada catatan bulan ini. Tap ＋ Catat di bawah!</div>';
@@ -782,7 +862,11 @@ function renderTabungan() {
       <div class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div class="card-title">🎯 ${g.name}</div>
-          <span class="badge badge-green">${pct}%</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge badge-green">${pct}%</span>
+            <button type="button" class="mini-act" onclick="openAddGoal('${g.id}')">Edit</button>
+            <button type="button" class="mini-act del" onclick="delGoal('${g.id}')">✕</button>
+          </div>
         </div>
         <div class="muted" style="margin-bottom:8px;">${fmt(g.saved)} / ${fmt(g.target)}</div>
         <div class="prog-track"><div class="prog-fill green" style="width:${pct}%"></div></div>
@@ -797,7 +881,11 @@ function renderTabungan() {
       <div style="padding:10px 0;border-bottom:1px solid var(--line);">
         <div class="prog-top">
           <span>💳 ${d.name} <span class="muted">(${d.kind})</span></span>
-          <span>Sisa <b>${fmt(rem)}</b></span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span>Sisa <b>${fmt(rem)}</b></span>
+            <button type="button" class="mini-act" onclick="openAddDebt('${d.id}')">Edit</button>
+            <button type="button" class="mini-act del" onclick="delDebt('${d.id}')">✕</button>
+          </div>
         </div>
         <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
         <div class="muted" style="margin-top:4px;">Terbayar ${fmt(d.paid)} dari ${fmt(d.total)} ${d.due ? '• Tempo ' + d.due : ''}</div>
@@ -814,18 +902,102 @@ function setSimExtra(amt, btn) {
 }
 
 function renderAtur() {
+  document.getElementById('editAccountsList').innerHTML = DATA.accounts.map(a => `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f3eee4;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="emoji-btn" title="Ganti ikon" onclick="openEmojiPicker('acc','${a.id}')">${a.icon}</button>
+        <span style="font-weight:700;font-size:13px;">${a.name}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="muted">${fmt(accBalance(a.id))}</span>
+        ${DATA.accounts.length > 1 ? `<button type="button" style="color:var(--red);font-weight:800;padding:4px 6px;" onclick="delAccount('${a.id}')">✕</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+
   const expCats = DATA.categories.filter(c => c.type === 'expense');
   document.getElementById('editBudgetsList').innerHTML = expCats.map(c => `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #f3eee4;">
-      <span style="font-weight:700;font-size:13px;">${c.icon} ${c.name}</span>
-      <input type="number" class="txt-input" style="width:140px;text-align:right;font-weight:700;" value="${c.budget}" onchange="updateBudget('${c.id}', this.value)" />
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f3eee4;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="emoji-btn" title="Ganti ikon" onclick="openEmojiPicker('cat','${c.id}')">${c.icon}</button>
+        <span style="font-weight:700;font-size:13px;">${c.name}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <input type="text" inputmode="numeric" class="txt-input" style="width:120px;text-align:right;font-weight:700;" value="${Number(c.budget || 0).toLocaleString('id-ID')}" oninput="fmtInput(this)" onchange="updateBudget('${c.id}', this.value)" />
+        ${expCats.length > 1 ? `<button type="button" style="color:var(--red);font-weight:800;padding:4px 6px;" onclick="delCategory('${c.id}')">✕</button>` : ''}
+      </div>
     </div>
   `).join('');
 }
 
+const EMOJI_PRESETS = ['🍜','☕','🚗','🧾','🛍️','💄','🏥','🎁','🎮','✈️','📚','🐶','🏦','📱','💵','💳','🎯','✨','🏠','📌'];
+let _emojiTarget = null;
+function openEmojiPicker(kind, id) {
+  _emojiTarget = { kind, id };
+  document.getElementById('customEmojiInp').value = '';
+  document.getElementById('emojiGrid').innerHTML = EMOJI_PRESETS.map(e =>
+    `<button type="button" class="emoji-opt" onclick="pickEmoji('${e}')">${e}</button>`
+  ).join('');
+  document.getElementById('emojiModal').classList.add('open');
+}
+function pickEmoji(em) {
+  const val = (em || '').trim();
+  if (!val || !_emojiTarget) return;
+  if (_emojiTarget.kind === 'newAcc') document.getElementById('newAccIconBtn').textContent = val;
+  else if (_emojiTarget.kind === 'newCat') document.getElementById('newCatIconBtn').textContent = val;
+  else if (_emojiTarget.kind === 'acc') {
+    const a = DATA.accounts.find(x => x.id === _emojiTarget.id);
+    if (a) { a.icon = val; save(); renderAll(); }
+  } else if (_emojiTarget.kind === 'cat') {
+    const c = DATA.categories.find(x => x.id === _emojiTarget.id);
+    if (c) { c.icon = val; save(); renderAll(); }
+  }
+  closeModal('emojiModal');
+  toast('Ikon diganti ' + val);
+}
+
+function addAccount() {
+  const name = document.getElementById('newAccName').value.trim();
+  const icon = document.getElementById('newAccIconBtn').textContent.trim() || '💳';
+  const bal = parseNum(document.getElementById('newAccBal').value);
+  if (!name) { toast('Isi nama dompet dulu ya'); return; }
+  DATA.accounts.push({ id: 'acc_' + Date.now(), name, icon, balance: bal });
+  document.getElementById('newAccName').value = '';
+  document.getElementById('newAccBal').value = '';
+  save(); renderAll(); toast('Dompet ditambahkan ✓');
+}
+
+function delAccount(id) {
+  if (!confirm('Hapus dompet ini?')) return;
+  DATA.accounts = DATA.accounts.filter(a => a.id !== id);
+  if (selAcc === id && DATA.accounts[0]) selAcc = DATA.accounts[0].id;
+  save(); renderAll(); toast('Dompet dihapus');
+}
+
+function addCategory() {
+  const name = document.getElementById('newCatName').value.trim();
+  const icon = document.getElementById('newCatIconBtn').textContent.trim() || '📌';
+  const budget = parseNum(document.getElementById('newCatBud').value);
+  if (!name) { toast('Isi nama kategori dulu ya'); return; }
+  DATA.categories.push({ id: 'cat_' + Date.now(), name, icon, type: 'expense', budget });
+  document.getElementById('newCatName').value = '';
+  document.getElementById('newCatBud').value = '';
+  save(); renderAll(); toast('Kategori ditambahkan ✓');
+}
+
+function delCategory(id) {
+  if (!confirm('Hapus kategori ini?')) return;
+  DATA.categories = DATA.categories.filter(c => c.id !== id);
+  if (selCat === id) {
+    const first = DATA.categories.find(c => c.type === 'expense');
+    selCat = first ? first.id : '';
+  }
+  save(); renderAll(); toast('Kategori dihapus');
+}
+
 function updateBudget(catId, val) {
   const c = DATA.categories.find(x => x.id === catId);
-  if (c) { c.budget = Math.max(0, Number(val || 0)); save(); renderBulanan(); toast('Limit budget disimpan'); }
+  if (c) { c.budget = parseNum(val); save(); renderBulanan(); toast('Limit budget disimpan'); }
 }
 
 function renderCharts() {
@@ -897,16 +1069,16 @@ function setTxType(type, btn) {
     ).join('');
   }
   if (type === 'goal') {
-    if (!selGoal && DATA.goals[0]) selGoal = DATA.goals[0].id;
+    if (!selGoal || !DATA.goals.some(g => g.id === selGoal)) selGoal = DATA.goals[0]?.id || '';
     document.getElementById('mGoalChips').innerHTML = DATA.goals.map(g =>
       `<button type="button" class="chip ${g.id === selGoal ? 'active' : ''}" onclick="selGoal='${g.id}';setTxType('goal',document.querySelector('[data-txtype=goal]'))">🎯 ${g.name}</button>`
-    ).join('');
+    ).join('') + `<button type="button" class="chip" style="border-style:dashed;color:var(--terra);" onclick="openAddGoal()">＋ Target Baru</button>`;
   }
   if (type === 'debt_pay') {
-    if (!selDebt && DATA.debts[0]) selDebt = DATA.debts[0].id;
+    if (!selDebt || !DATA.debts.some(d => d.id === selDebt)) selDebt = DATA.debts[0]?.id || '';
     document.getElementById('mDebtChips').innerHTML = DATA.debts.map(d =>
       `<button type="button" class="chip ${d.id === selDebt ? 'active' : ''}" onclick="selDebt='${d.id}';setTxType('debt_pay',document.querySelector('[data-txtype=debt_pay]'))">💳 ${d.name}</button>`
-    ).join('');
+    ).join('') + `<button type="button" class="chip" style="border-style:dashed;color:var(--terra);" onclick="openAddDebt()">＋ Hutang Baru</button>`;
   }
   document.getElementById('mAccChips').innerHTML = DATA.accounts.map(a =>
     `<button type="button" class="chip ${a.id === selAcc ? 'active-green' : ''}" onclick="selAcc='${a.id}';setTxType('${type}',document.querySelector('[data-txtype=${type}]'))">${a.icon} ${a.name}</button>`
@@ -920,9 +1092,26 @@ function setQuickDate(offset) {
   document.getElementById('qYest').classList.toggle('active', offset === -1);
 }
 
+function delTx(id) {
+  const t = DATA.transactions.find(x => x.id === id);
+  if (!t || !confirm('Hapus catatan transaksi ini?')) return;
+  if (t.type === 'goal' && t.goalId) {
+    const g = DATA.goals.find(x => x.id === t.goalId);
+    if (g) g.saved = Math.max(0, Number(g.saved || 0) - Number(t.amount || 0));
+  }
+  if (t.type === 'debt_pay' && t.debtId) {
+    const d = DATA.debts.find(x => x.id === t.debtId);
+    if (d) d.paid = Math.max(0, Number(d.paid || 0) - Number(t.amount || 0));
+  }
+  DATA.transactions = DATA.transactions.filter(x => x.id !== id);
+  save(); renderAll(); toast('Catatan dihapus ✓');
+}
+
 function saveTx() {
-  const amt = Number(document.getElementById('mAmount').value || 0);
+  const amt = parseNum(document.getElementById('mAmount').value);
   if (amt <= 0) { toast('Isi nominal dulu ya'); return; }
+  if (txType === 'goal' && !selGoal) { toast('Pilih atau buat Target Tabungan dulu ya'); return; }
+  if (txType === 'debt_pay' && !selDebt) { toast('Pilih atau buat Hutang/Cicilan dulu ya'); return; }
   const date = document.getElementById('mDate').value || new Date().toISOString().slice(0, 10);
   const note = document.getElementById('mNote').value.trim();
   const tx = { id: 'tx_' + Date.now(), date, type: txType, accountId: selAcc, amount: amt, note };
@@ -938,20 +1127,7 @@ function saveTx() {
     if (d) d.paid = Number(d.paid || 0) + amt;
   }
   DATA.transactions.push(tx);
-  save(); closeModal('catatModal'); function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
-}
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
-}
-
-renderAll(); toast('Catatan tersimpan ✓');
+  save(); closeModal('catatModal'); renderAll(); toast('Catatan tersimpan ✓');
 }
 
 function startVoice() {
@@ -968,7 +1144,7 @@ function startVoice() {
       const u = m[2] || '';
       if (u.startsWith('j')) val *= 1000000;
       else if (u.startsWith('r') || u === 'k') val *= 1000;
-      document.getElementById('mAmount').value = Math.round(val);
+      document.getElementById('mAmount').value = Math.round(val).toLocaleString('id-ID');
     }
     const clean = said.replace(/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)?/g, '').trim();
     if (clean) document.getElementById('mNote').value = clean.charAt(0).toUpperCase() + clean.slice(1);
@@ -978,50 +1154,75 @@ function startVoice() {
   rec.start();
 }
 
-function openAddGoal() { document.getElementById('goalModal').classList.add('open'); }
+let _editGoalId = null;
+function openAddGoal(id = null) {
+  _editGoalId = id;
+  const g = id ? DATA.goals.find(x => x.id === id) : null;
+  document.getElementById('goalModalTitle').textContent = g ? 'Edit Target Tabungan' : 'Tambah Target Tabungan';
+  document.getElementById('gName').value = g ? g.name : '';
+  document.getElementById('gTarget').value = g ? Number(g.target).toLocaleString('id-ID') : '';
+  document.getElementById('gSaved').value = g ? Number(g.saved || 0).toLocaleString('id-ID') : '';
+  document.getElementById('goalModal').classList.add('open');
+}
 function saveNewGoal() {
   const name = document.getElementById('gName').value.trim();
-  const target = Number(document.getElementById('gTarget').value || 0);
-  const saved = Number(document.getElementById('gSaved').value || 0);
+  const target = parseNum(document.getElementById('gTarget').value);
+  const saved = parseNum(document.getElementById('gSaved').value);
   if (!name || target <= 0) { toast('Isi nama & target dulu'); return; }
-  DATA.goals.push({ id: 'g_' + Date.now(), name, target, saved });
-  save(); closeModal('goalModal'); function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
+  if (_editGoalId) {
+    const g = DATA.goals.find(x => x.id === _editGoalId);
+    if (g) { g.name = name; g.target = target; g.saved = saved; }
+  } else {
+    const ng = { id: 'g_' + Date.now(), name, target, saved };
+    DATA.goals.push(ng);
+    selGoal = ng.id;
+  }
+  save(); closeModal('goalModal'); renderAll();
+  if (document.getElementById('catatModal').classList.contains('open')) setTxType('goal', document.querySelector('[data-txtype=goal]'));
+  toast(_editGoalId ? 'Target diperbarui ✓' : 'Target ditambahkan 🎯');
 }
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
+function delGoal(id) {
+  if (!confirm('Hapus target tabungan ini?')) return;
+  DATA.goals = DATA.goals.filter(x => x.id !== id);
+  save(); renderAll(); toast('Target dihapus');
 }
 
-renderAll(); toast('Target ditambahkan 🎯');
+let _editDebtId = null;
+function openAddDebt(id = null) {
+  _editDebtId = id;
+  const d = id ? DATA.debts.find(x => x.id === id) : null;
+  document.getElementById('debtModalTitle').textContent = d ? 'Edit Hutang / Piutang' : 'Tambah Hutang / Piutang';
+  document.getElementById('dName').value = d ? d.name : '';
+  document.getElementById('dTotal').value = d ? Number(d.total).toLocaleString('id-ID') : '';
+  document.getElementById('dPaid').value = d ? Number(d.paid || 0).toLocaleString('id-ID') : '';
+  document.getElementById('dDue').value = d ? (d.due || '') : '';
+  window._dKind = d ? d.kind : 'hutang';
+  document.getElementById('dKindH').classList.toggle('active', window._dKind === 'hutang');
+  document.getElementById('dKindP').classList.toggle('active', window._dKind === 'piutang');
+  document.getElementById('debtModal').classList.add('open');
 }
-
-function openAddDebt() { document.getElementById('debtModal').classList.add('open'); }
 function saveNewDebt() {
   const name = document.getElementById('dName').value.trim();
-  const total = Number(document.getElementById('dTotal').value || 0);
+  const total = parseNum(document.getElementById('dTotal').value);
+  const paid = parseNum(document.getElementById('dPaid').value);
   const due = document.getElementById('dDue').value || '';
   if (!name || total <= 0) { toast('Isi nama & nominal dulu'); return; }
-  DATA.debts.push({ id: 'd_' + Date.now(), name, kind: window._dKind, total, paid: 0, due });
-  save(); closeModal('debtModal'); function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
+  if (_editDebtId) {
+    const d = DATA.debts.find(x => x.id === _editDebtId);
+    if (d) { d.name = name; d.kind = window._dKind; d.total = total; d.paid = paid; d.due = due; }
+  } else {
+    const nd = { id: 'd_' + Date.now(), name, kind: window._dKind, total, paid, due };
+    DATA.debts.push(nd);
+    selDebt = nd.id;
+  }
+  save(); closeModal('debtModal'); renderAll();
+  if (document.getElementById('catatModal').classList.contains('open')) setTxType('debt_pay', document.querySelector('[data-txtype=debt_pay]'));
+  toast(_editDebtId ? 'Hutang diperbarui ✓' : 'Hutang ditambahkan 💳');
 }
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
-}
-
-renderAll(); toast('Hutang ditambahkan 💳');
+function delDebt(id) {
+  if (!confirm('Hapus catatan hutang ini?')) return;
+  DATA.debts = DATA.debts.filter(x => x.id !== id);
+  save(); renderAll(); toast('Hutang dihapus');
 }
 
 function exportBackup() {
@@ -1035,20 +1236,7 @@ function importBackup(ev) {
   const f = ev.target.files?.[0]; if (!f) return;
   const r = new FileReader();
   r.onload = () => {
-    try { DATA = JSON.parse(r.result); save(); function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
-}
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
-}
-
-renderAll(); toast('Data berhasil dipulihkan ✓'); }
+    try { DATA = JSON.parse(r.result); save(); renderAll(); toast('Data berhasil dipulihkan ✓'); }
     catch { toast('File backup tidak valid'); }
   };
   r.readAsText(f);
@@ -1066,20 +1254,7 @@ function resetEmpty() {
   if (!confirm('Hapus semua data contoh dan mulai mencatat dari nol?')) return;
   DATA.transactions = []; DATA.goals = []; DATA.debts = [];
   DATA.accounts.forEach(a => a.balance = 0);
-  save(); function toggleWideMode() {
-  const isWide = document.body.classList.toggle('wide-mode');
-  localStorage.setItem('keuanganku_wide_mode', isWide ? '1' : '0');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = isWide ? '📱 Mode HP' : '🖥️ Mode Lebar';
-  if (activeTab === 'tahunan') renderCharts();
-}
-if (localStorage.getItem('keuanganku_wide_mode') === '1') {
-  document.body.classList.add('wide-mode');
-  const btn = document.getElementById('modeToggleBtn');
-  if (btn) btn.textContent = '📱 Mode HP';
-}
-
-renderAll(); toast('Data dikosongkan! Mulai dari nol.');
+  save(); renderAll(); toast('Data dikosongkan! Mulai dari nol.');
 }
 
 function renderAll() {
