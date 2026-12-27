@@ -560,7 +560,7 @@ function defaultSeed() {
   return {
     accounts: [
       { id: 'bca', name: 'Bank BCA', icon: '🏦', balance: 5500000 },
-      { id: 'ew', name: 'E-Wallet / QRIS', icon: '📱', balance: 1150000 },
+      { id: 'ew', name: 'E-Wallet / QRIS', icon: '📱', balance: 2450000 },
       { id: 'cash', name: 'Cash', icon: '💵', balance: 450000 }
     ],
     categories: [
@@ -583,11 +583,15 @@ function defaultSeed() {
       { id: 't1', date: ym + '-01', type: 'income', categoryId: 'salary', accountId: 'bca', amount: 7500000, note: 'Gaji bulan ini' },
       { id: 't2', date: ym + '-02', type: 'expense', categoryId: 'bills', accountId: 'bca', amount: 1650000, note: 'Sewa kos & listrik' },
       { id: 't3', date: ym + '-03', type: 'goal', goalId: 'g1', accountId: 'bca', amount: 1200000, note: 'Sisihkan awal bulan' },
-      { id: 't4', date: ym + '-05', type: 'expense', categoryId: 'food', accountId: 'ew', amount: 480000, note: 'Makan & belanja dapur' },
+      { id: 't4', date: ym + '-05', type: 'expense', categoryId: 'food', accountId: 'ew', amount: 480000, note: 'Makan & belanja dapur minggu 1' },
       { id: 't5', date: ym + '-07', type: 'expense', categoryId: 'transport', accountId: 'ew', amount: 220000, note: 'Bensin & ojol' },
       { id: 't6', date: ym + '-10', type: 'income', categoryId: 'side', accountId: 'bca', amount: 1450000, note: 'Jualan template digital' },
       { id: 't7', date: ym + '-12', type: 'expense', categoryId: 'coffee', accountId: 'ew', amount: 165000, note: 'Ngopi kerja di cafe' },
-      { id: 't8', date: ym + '-15', type: 'debt_pay', debtId: 'd1', accountId: 'bca', amount: 400000, note: 'Cicilan bulan ini' }
+      { id: 't8', date: ym + '-15', type: 'debt_pay', debtId: 'd1', accountId: 'bca', amount: 400000, note: 'Cicilan bulan ini' },
+      { id: 't9', date: ym + '-18', type: 'expense', categoryId: 'food', accountId: 'ew', amount: 690000, note: 'Makan & stok kulkas minggu 2-3' },
+      { id: 't10', date: ym + '-20', type: 'expense', categoryId: 'shop', accountId: 'bca', amount: 450000, note: 'Restock skincare & keperluan' },
+      { id: 't11', date: ym + '-23', type: 'expense', categoryId: 'transport', accountId: 'ew', amount: 210000, note: 'Bensin & parkir' },
+      { id: 't12', date: ym + '-25', type: 'expense', categoryId: 'coffee', accountId: 'ew', amount: 185000, note: 'Jajan & nongkrong weekend' }
     ]
   };
 }
@@ -664,20 +668,23 @@ function renderBulanan() {
   document.getElementById('sumExpense').textContent = fmt(expense);
   document.getElementById('sumNet').textContent = fmt(net);
 
-  // Jatah Aman Hari Ini
+  // Jatah Aman Hari Ini (khusus budget harian/variabel, di luar Tagihan & Kos)
   const expCats = DATA.categories.filter(c => c.type === 'expense');
   const totalBudget = expCats.reduce((s, c) => s + Number(c.budget || 0), 0);
+  const dailyCats = expCats.filter(c => c.id !== 'bills');
+  const dailyBudgetCap = dailyCats.reduce((s, c) => s + Number(c.budget || 0), 0);
+  const dailyUsed = txns.filter(t => t.type === 'expense' && t.categoryId !== 'bills').reduce((s, t) => s + Number(t.amount), 0);
   const now = new Date();
   const daysInMonth = new Date(curMonth.getFullYear(), curMonth.getMonth() + 1, 0).getDate();
   const isNow = curMonth.getFullYear() === now.getFullYear() && curMonth.getMonth() === now.getMonth();
   const remDays = isNow ? Math.max(1, daysInMonth - now.getDate() + 1) : daysInMonth;
-  const remBudget = totalBudget - expense;
-  const dailySafe = Math.max(0, Math.round(remBudget / remDays));
+  const remDailyBudget = dailyBudgetCap - dailyUsed;
+  const dailySafe = Math.max(0, Math.round(remDailyBudget / remDays));
 
   document.getElementById('dailySafeVal').textContent = fmt(dailySafe) + ' / hari';
-  document.getElementById('dailySafeSub').textContent = `Sisa budget ${fmt(Math.max(0, remBudget))} dibagi ${remDays} hari tersisa`;
+  document.getElementById('dailySafeSub').textContent = `Sisa budget harian ${fmt(Math.max(0, remDailyBudget))} ÷ ${remDays} hari tersisa (di luar Tagihan)`;
   const bdg = document.getElementById('dailySafeBadge');
-  if (remBudget <= 0) { bdg.className = 'badge badge-red'; bdg.textContent = 'Over Budget 🚨'; }
+  if (remDailyBudget <= 0) { bdg.className = 'badge badge-red'; bdg.textContent = 'Over Budget 🚨'; }
   else if (dailySafe < 60000) { bdg.className = 'badge badge-warn'; bdg.textContent = 'Hemat Dikit ⚠️'; }
   else { bdg.className = 'badge badge-green'; bdg.textContent = 'Aman Dipakai ✅'; }
 
