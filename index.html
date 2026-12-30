@@ -271,7 +271,7 @@
 
 <div class="shell">
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" style="cursor:pointer;" onclick="goTab('bulanan')" title="Kembali ke halaman depan">
       <div class="brand-name">Keuanganku</div>
       <div class="brand-dot"></div>
     </div>
@@ -717,13 +717,30 @@ function shiftMonth(delta) {
   renderAll();
 }
 
-function goTab(tab) {
+function goTab(tab, fromPop = false) {
+  if (!fromPop && activeTab !== tab) {
+    try { history.pushState({ tab }, ''); } catch {}
+  }
   activeTab = tab;
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + tab).classList.add('active');
   document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo(0, 0);
   if (tab === 'tahunan') renderCharts();
 }
+
+window.addEventListener('popstate', () => {
+  const openModals = ['emojiModal', 'debtModal', 'goalModal', 'catatModal'].filter(id =>
+    document.getElementById(id)?.classList.contains('open')
+  );
+  if (openModals.length) {
+    openModals.forEach(id => document.getElementById(id).classList.remove('open'));
+    return;
+  }
+  if (activeTab !== 'bulanan') {
+    goTab('bulanan', true);
+  }
+});
 
 function switchSubTab(sub) {
   document.getElementById('subTabGoal').classList.toggle('active', sub === 'goal');
@@ -1009,6 +1026,7 @@ function openEmojiPicker(kind, id) {
     `<button type="button" class="emoji-opt" onclick="pickEmoji('${e}')">${e}</button>`
   ).join('');
   document.getElementById('emojiModal').classList.add('open');
+  try { history.pushState({ modal: 'emojiModal' }, ''); } catch {}
 }
 function pickEmoji(em) {
   const val = (em || '').trim();
@@ -1121,6 +1139,7 @@ function openCatat() {
   setQuickDate(0);
   setTxType('expense', document.querySelector('[data-txtype="expense"]'));
   document.getElementById('catatModal').classList.add('open');
+  try { history.pushState({ modal: 'catatModal' }, ''); } catch {}
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
@@ -1254,6 +1273,7 @@ function openAddGoal(id = null) {
   document.getElementById('gTarget').value = g ? Number(g.target).toLocaleString('id-ID') : '';
   document.getElementById('gSaved').value = g ? Number(g.saved || 0).toLocaleString('id-ID') : '';
   document.getElementById('goalModal').classList.add('open');
+  try { history.pushState({ modal: 'goalModal' }, ''); } catch {}
 }
 function saveNewGoal() {
   const name = document.getElementById('gName').value.trim();
@@ -1291,6 +1311,7 @@ function openAddDebt(id = null, forceKind = null) {
   document.getElementById('dKindH').classList.toggle('active', window._dKind === 'hutang');
   document.getElementById('dKindP').classList.toggle('active', window._dKind === 'piutang');
   document.getElementById('debtModal').classList.add('open');
+  try { history.pushState({ modal: 'debtModal' }, ''); } catch {}
 }
 function saveNewDebt() {
   const name = document.getElementById('dName').value.trim();
