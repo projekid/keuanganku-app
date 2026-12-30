@@ -384,9 +384,10 @@
 
   <!-- TAB 3: TABUNGAN & HUTANG -->
   <section id="page-tabungan" class="page">
-    <div class="seg" style="grid-template-columns:1fr 1fr;">
-      <button type="button" id="subTabGoal" class="active" onclick="switchSubTab('goal')">🎯 Target Tabungan</button>
-      <button type="button" id="subTabDebt" onclick="switchSubTab('debt')">💳 Hutang &amp; Cicilan</button>
+    <div class="seg" style="grid-template-columns:repeat(3,1fr);">
+      <button type="button" id="subTabGoal" class="active" onclick="switchSubTab('goal')">🎯 Tabungan</button>
+      <button type="button" id="subTabDebt" onclick="switchSubTab('debt')">💳 Hutang</button>
+      <button type="button" id="subTabPiutang" onclick="switchSubTab('piutang')">🤝 Piutang</button>
     </div>
 
     <div id="panel-goal">
@@ -413,18 +414,42 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <div class="card-title">Catatan Hutang &amp; Piutang</div>
-            <div class="muted">Pantau sisa cicilan dan tanggal jatuh tempo</div>
+            <div class="card-title">Total Sisa Hutang</div>
+            <div id="totalHutangVal" style="font-size:22px;font-weight:800;color:var(--red);margin-top:2px;">Rp0</div>
           </div>
-          <button type="button" class="btn btn-primary" style="padding:7px 12px;font-size:12px;" onclick="openAddDebt()">＋ Tambah</button>
+          <button type="button" class="btn btn-primary" style="padding:7px 12px;font-size:12px;" onclick="openAddDebt(null,'hutang')">＋ Hutang</button>
         </div>
         <div id="debtList"></div>
+      </div>
+    </div>
+
+    <div id="panel-piutang" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Total Piutang (Orang Pinjam)</div>
+            <div id="totalPiutangVal" style="font-size:22px;font-weight:800;color:var(--green);margin-top:2px;">Rp0</div>
+          </div>
+          <button type="button" class="btn btn-primary" style="padding:7px 12px;font-size:12px;" onclick="openAddDebt(null,'piutang')">＋ Piutang</button>
+        </div>
+        <div id="piutangList"></div>
       </div>
     </div>
   </section>
 
   <!-- TAB 4: ATUR -->
   <section id="page-atur" class="page">
+    <div class="card" style="background:linear-gradient(145deg,#ffffff 0%,#fff9f2 100%);">
+      <div class="card-head">
+        <div>
+          <div class="card-title">📊 Detail Posisi Aset Bersih</div>
+          <div class="muted">Total Cash &amp; Tabungan + Piutang − Hutang</div>
+        </div>
+        <span id="netWorthBadge" class="badge badge-green">Positif ✅</span>
+      </div>
+      <div id="netWorthVal" style="font-size:26px;font-weight:800;margin-bottom:10px;">Rp0</div>
+      <div id="netWorthBreakdown" style="font-size:13px;display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line);"></div>
+    </div>
     <div class="card">
       <div class="card-head">
         <div class="card-title">Backup &amp; Keamanan Data</div>
@@ -502,7 +527,7 @@
       <button type="button" class="active" data-txtype="expense" onclick="setTxType('expense', this)">Keluar</button>
       <button type="button" data-txtype="income" onclick="setTxType('income', this)">Masuk</button>
       <button type="button" data-txtype="goal" onclick="setTxType('goal', this)">Tabung</button>
-      <button type="button" data-txtype="debt_pay" onclick="setTxType('debt_pay', this)">Cicilan</button>
+      <button type="button" data-txtype="debt" onclick="setTxType('debt', this)">Pinjaman</button>
     </div>
 
     <div class="field">
@@ -525,7 +550,13 @@
     </div>
 
     <div class="field hidden" id="mDebtWrap">
-      <label>Bayar Hutang / Terima Piutang</label>
+      <label>Pilih Aksi Pinjaman</label>
+      <div class="chip-grid" style="margin-bottom:10px;">
+        <button type="button" class="chip active" data-dact="debt_pay" onclick="setDebtAction('debt_pay', this)">💳 Bayar Hutang</button>
+        <button type="button" class="chip" data-dact="piutang_out" onclick="setDebtAction('piutang_out', this)">🤝 Pinjamkan (Piutang)</button>
+        <button type="button" class="chip" data-dact="piutang_in" onclick="setDebtAction('piutang_in', this)">💰 Terima Piutang</button>
+      </div>
+      <label id="mDebtListLabel">Untuk Hutang / Piutang</label>
       <div id="mDebtChips" class="chip-grid"></div>
     </div>
 
@@ -695,8 +726,10 @@ function goTab(tab) {
 function switchSubTab(sub) {
   document.getElementById('subTabGoal').classList.toggle('active', sub === 'goal');
   document.getElementById('subTabDebt').classList.toggle('active', sub === 'debt');
+  document.getElementById('subTabPiutang').classList.toggle('active', sub === 'piutang');
   document.getElementById('panel-goal').classList.toggle('hidden', sub !== 'goal');
   document.getElementById('panel-debt').classList.toggle('hidden', sub !== 'debt');
+  document.getElementById('panel-piutang').classList.toggle('hidden', sub !== 'piutang');
 }
 
 function accBalance(accId) {
@@ -705,7 +738,7 @@ function accBalance(accId) {
   DATA.transactions.forEach(t => {
     const amt = Number(t.amount || 0);
     if (t.accountId === accId) {
-      if (t.type === 'income') bal += amt;
+      if (t.type === 'income' || t.type === 'piutang_in') bal += amt;
       else bal -= amt;
     }
   });
@@ -806,10 +839,16 @@ function renderBulanan() {
       icon = '🎯'; title = t.note || ('Nabung: ' + (g?.name || 'Target'));
     } else if (t.type === 'debt_pay') {
       const d = DATA.debts.find(x => x.id === t.debtId);
-      icon = '💳'; title = t.note || ('Cicilan: ' + (d?.name || 'Hutang'));
+      icon = '💳'; title = t.note || ('Bayar Hutang: ' + (d?.name || 'Hutang'));
+    } else if (t.type === 'piutang_out') {
+      const d = DATA.debts.find(x => x.id === t.debtId);
+      icon = '🤝'; title = t.note || ('Pinjamkan: ' + (d?.name || 'Piutang'));
+    } else if (t.type === 'piutang_in') {
+      const d = DATA.debts.find(x => x.id === t.debtId);
+      icon = '💰'; title = t.note || ('Terima Piutang: ' + (d?.name || 'Piutang'));
     }
     const acc = DATA.accounts.find(a => a.id === t.accountId);
-    const isInc = t.type === 'income';
+    const isInc = (t.type === 'income' || t.type === 'piutang_in');
     return `
       <div class="tx-item">
         <div class="tx-left">
@@ -874,24 +913,35 @@ function renderTabungan() {
     `;
   }).join('');
 
-  document.getElementById('debtList').innerHTML = DATA.debts.length ? DATA.debts.map(d => {
+  const hutangList = DATA.debts.filter(d => (d.kind || 'hutang') === 'hutang');
+  const piutangList = DATA.debts.filter(d => d.kind === 'piutang');
+  const totalHutang = hutangList.reduce((s, d) => s + Math.max(0, Number(d.total) - Number(d.paid || 0)), 0);
+  const totalPiutang = piutangList.reduce((s, d) => s + Math.max(0, Number(d.total) - Number(d.paid || 0)), 0);
+  document.getElementById('totalHutangVal').textContent = fmt(totalHutang);
+  document.getElementById('totalPiutangVal').textContent = fmt(totalPiutang);
+
+  const renderDebtRows = (arr, emptyMsg) => arr.length ? arr.map(d => {
     const rem = Math.max(0, Number(d.total) - Number(d.paid || 0));
     const pct = d.total ? Math.min(100, Math.round((d.paid / d.total) * 100)) : 0;
+    const ico = d.kind === 'piutang' ? '🤝' : '💳';
     return `
       <div style="padding:10px 0;border-bottom:1px solid var(--line);">
         <div class="prog-top">
-          <span>💳 ${d.name} <span class="muted">(${d.kind})</span></span>
+          <span>${ico} ${d.name}</span>
           <div style="display:flex;align-items:center;gap:6px;">
             <span>Sisa <b>${fmt(rem)}</b></span>
             <button type="button" class="mini-act" onclick="openAddDebt('${d.id}')">Edit</button>
             <button type="button" class="mini-act del" onclick="delDebt('${d.id}')">✕</button>
           </div>
         </div>
-        <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
-        <div class="muted" style="margin-top:4px;">Terbayar ${fmt(d.paid)} dari ${fmt(d.total)} ${d.due ? '• Tempo ' + d.due : ''}</div>
+        <div class="prog-track"><div class="prog-fill ${d.kind === 'piutang' ? 'green' : ''}" style="width:${pct}%"></div></div>
+        <div class="muted" style="margin-top:4px;">${d.kind === 'piutang' ? 'Sudah dikembalikan' : 'Terbayar'} ${fmt(d.paid)} dari ${fmt(d.total)} ${d.due ? '• Tempo ' + d.due : ''}</div>
       </div>
     `;
-  }).join('') : '<div class="muted">Belum ada catatan hutang/cicilan.</div>';
+  }).join('') : `<div class="muted">${emptyMsg}</div>`;
+
+  document.getElementById('debtList').innerHTML = renderDebtRows(hutangList, 'Belum ada catatan hutang.');
+  document.getElementById('piutangList').innerHTML = renderDebtRows(piutangList, 'Belum ada catatan piutang.');
 }
 
 function setSimExtra(amt, btn) {
@@ -902,6 +952,24 @@ function setSimExtra(amt, btn) {
 }
 
 function renderAtur() {
+  const totalWallet = DATA.accounts.reduce((s, a) => s + accBalance(a.id), 0);
+  const totalGoal = DATA.goals.reduce((s, g) => s + Number(g.saved || 0), 0);
+  const totalPiutang = DATA.debts.filter(d => d.kind === 'piutang').reduce((s, d) => s + Math.max(0, Number(d.total) - Number(d.paid || 0)), 0);
+  const totalHutang = DATA.debts.filter(d => (d.kind || 'hutang') === 'hutang').reduce((s, d) => s + Math.max(0, Number(d.total) - Number(d.paid || 0)), 0);
+  const netWorth = totalWallet + totalGoal + totalPiutang - totalHutang;
+  const nwValEl = document.getElementById('netWorthVal');
+  const nwBdgEl = document.getElementById('netWorthBadge');
+  nwValEl.textContent = (netWorth < 0 ? '-' : '') + fmt(Math.abs(netWorth));
+  nwValEl.style.color = netWorth >= 0 ? 'var(--green)' : 'var(--red)';
+  nwBdgEl.className = 'badge ' + (netWorth >= 0 ? 'badge-green' : 'badge-red');
+  nwBdgEl.textContent = netWorth >= 0 ? 'Positif ✅' : 'Negatif ⚠️';
+  document.getElementById('netWorthBreakdown').innerHTML = `
+    <div style="display:flex;justify-content:space-between;"><span>🏦 Dompet &amp; Cash</span><b style="color:var(--green)">+${fmt(totalWallet)}</b></div>
+    <div style="display:flex;justify-content:space-between;"><span>🎯 Target Tabungan</span><b style="color:var(--green)">+${fmt(totalGoal)}</b></div>
+    <div style="display:flex;justify-content:space-between;"><span>🤝 Piutang (Orang Pinjam)</span><b style="color:var(--green)">+${fmt(totalPiutang)}</b></div>
+    <div style="display:flex;justify-content:space-between;"><span>💳 Hutang (Kewajiban)</span><b style="color:var(--red)">-${fmt(totalHutang)}</b></div>
+  `;
+
   document.getElementById('editAccountsList').innerHTML = DATA.accounts.map(a => `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f3eee4;">
       <div style="display:flex;align-items:center;gap:8px;">
@@ -1054,12 +1122,19 @@ function openCatat() {
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+let debtAction = 'debt_pay';
+function setDebtAction(act, btn) {
+  debtAction = act;
+  document.querySelectorAll('[data-dact]').forEach(b => b.classList.toggle('active', b === btn));
+  setTxType('debt', document.querySelector('[data-txtype=debt]'));
+}
+
 function setTxType(type, btn) {
   txType = type;
   document.querySelectorAll('[data-txtype]').forEach(b => b.classList.toggle('active', b === btn));
   document.getElementById('mCatWrap').classList.toggle('hidden', type !== 'expense' && type !== 'income');
   document.getElementById('mGoalWrap').classList.toggle('hidden', type !== 'goal');
-  document.getElementById('mDebtWrap').classList.toggle('hidden', type !== 'debt_pay');
+  document.getElementById('mDebtWrap').classList.toggle('hidden', type !== 'debt');
 
   if (type === 'expense' || type === 'income') {
     const list = DATA.categories.filter(c => c.type === type);
@@ -1074,11 +1149,15 @@ function setTxType(type, btn) {
       `<button type="button" class="chip ${g.id === selGoal ? 'active' : ''}" onclick="selGoal='${g.id}';setTxType('goal',document.querySelector('[data-txtype=goal]'))">🎯 ${g.name}</button>`
     ).join('') + `<button type="button" class="chip" style="border-style:dashed;color:var(--terra);" onclick="openAddGoal()">＋ Target Baru</button>`;
   }
-  if (type === 'debt_pay') {
-    if (!selDebt || !DATA.debts.some(d => d.id === selDebt)) selDebt = DATA.debts[0]?.id || '';
-    document.getElementById('mDebtChips').innerHTML = DATA.debts.map(d =>
-      `<button type="button" class="chip ${d.id === selDebt ? 'active' : ''}" onclick="selDebt='${d.id}';setTxType('debt_pay',document.querySelector('[data-txtype=debt_pay]'))">💳 ${d.name}</button>`
-    ).join('') + `<button type="button" class="chip" style="border-style:dashed;color:var(--terra);" onclick="openAddDebt()">＋ Hutang Baru</button>`;
+  if (type === 'debt') {
+    const wantKind = debtAction === 'debt_pay' ? 'hutang' : 'piutang';
+    const filtered = DATA.debts.filter(d => (d.kind || 'hutang') === wantKind);
+    if (!filtered.some(d => d.id === selDebt)) selDebt = filtered[0]?.id || '';
+    document.getElementById('mDebtListLabel').textContent = wantKind === 'hutang' ? 'Pilih Hutang yang Dibayar' : 'Pilih Piutang (Nama Peminjam)';
+    const newBtnLbl = wantKind === 'hutang' ? '＋ Hutang Baru' : '＋ Peminjam Baru';
+    document.getElementById('mDebtChips').innerHTML = filtered.map(d =>
+      `<button type="button" class="chip ${d.id === selDebt ? 'active' : ''}" onclick="selDebt='${d.id}';setTxType('debt',document.querySelector('[data-txtype=debt]'))">${wantKind === 'piutang' ? '🤝' : '💳'} ${d.name}</button>`
+    ).join('') + `<button type="button" class="chip" style="border-style:dashed;color:var(--terra);" onclick="openAddDebt(null,'${wantKind}')">${newBtnLbl}</button>`;
   }
   document.getElementById('mAccChips').innerHTML = DATA.accounts.map(a =>
     `<button type="button" class="chip ${a.id === selAcc ? 'active-green' : ''}" onclick="selAcc='${a.id}';setTxType('${type}',document.querySelector('[data-txtype=${type}]'))">${a.icon} ${a.name}</button>`
@@ -1099,9 +1178,13 @@ function delTx(id) {
     const g = DATA.goals.find(x => x.id === t.goalId);
     if (g) g.saved = Math.max(0, Number(g.saved || 0) - Number(t.amount || 0));
   }
-  if (t.type === 'debt_pay' && t.debtId) {
+  if ((t.type === 'debt_pay' || t.type === 'piutang_in') && t.debtId) {
     const d = DATA.debts.find(x => x.id === t.debtId);
     if (d) d.paid = Math.max(0, Number(d.paid || 0) - Number(t.amount || 0));
+  }
+  if (t.type === 'piutang_out' && t.debtId) {
+    const d = DATA.debts.find(x => x.id === t.debtId);
+    if (d) d.total = Math.max(0, Number(d.total || 0) - Number(t.amount || 0));
   }
   DATA.transactions = DATA.transactions.filter(x => x.id !== id);
   save(); renderAll(); toast('Catatan dihapus ✓');
@@ -1111,20 +1194,26 @@ function saveTx() {
   const amt = parseNum(document.getElementById('mAmount').value);
   if (amt <= 0) { toast('Isi nominal dulu ya'); return; }
   if (txType === 'goal' && !selGoal) { toast('Pilih atau buat Target Tabungan dulu ya'); return; }
-  if (txType === 'debt_pay' && !selDebt) { toast('Pilih atau buat Hutang/Cicilan dulu ya'); return; }
+  if (txType === 'debt' && !selDebt) { toast('Pilih atau buat nama Hutang/Piutang dulu ya'); return; }
   const date = document.getElementById('mDate').value || new Date().toISOString().slice(0, 10);
   const note = document.getElementById('mNote').value.trim();
-  const tx = { id: 'tx_' + Date.now(), date, type: txType, accountId: selAcc, amount: amt, note };
-  if (txType === 'expense' || txType === 'income') tx.categoryId = selCat;
-  if (txType === 'goal') {
+  const actualType = txType === 'debt' ? debtAction : txType;
+  const tx = { id: 'tx_' + Date.now(), date, type: actualType, accountId: selAcc, amount: amt, note };
+  if (actualType === 'expense' || actualType === 'income') tx.categoryId = selCat;
+  if (actualType === 'goal') {
     tx.goalId = selGoal;
     const g = DATA.goals.find(x => x.id === selGoal);
     if (g) g.saved = Number(g.saved || 0) + amt;
   }
-  if (txType === 'debt_pay') {
+  if (actualType === 'debt_pay' || actualType === 'piutang_in') {
     tx.debtId = selDebt;
     const d = DATA.debts.find(x => x.id === selDebt);
     if (d) d.paid = Number(d.paid || 0) + amt;
+  }
+  if (actualType === 'piutang_out') {
+    tx.debtId = selDebt;
+    const d = DATA.debts.find(x => x.id === selDebt);
+    if (d) d.total = Number(d.total || 0) + amt;
   }
   DATA.transactions.push(tx);
   save(); closeModal('catatModal'); renderAll(); toast('Catatan tersimpan ✓');
@@ -1188,15 +1277,15 @@ function delGoal(id) {
 }
 
 let _editDebtId = null;
-function openAddDebt(id = null) {
+function openAddDebt(id = null, forceKind = null) {
   _editDebtId = id;
   const d = id ? DATA.debts.find(x => x.id === id) : null;
-  document.getElementById('debtModalTitle').textContent = d ? 'Edit Hutang / Piutang' : 'Tambah Hutang / Piutang';
+  document.getElementById('debtModalTitle').textContent = d ? 'Edit Hutang / Piutang' : (forceKind === 'piutang' ? 'Tambah Piutang (Peminjam)' : 'Tambah Hutang / Piutang');
   document.getElementById('dName').value = d ? d.name : '';
   document.getElementById('dTotal').value = d ? Number(d.total).toLocaleString('id-ID') : '';
   document.getElementById('dPaid').value = d ? Number(d.paid || 0).toLocaleString('id-ID') : '';
   document.getElementById('dDue').value = d ? (d.due || '') : '';
-  window._dKind = d ? d.kind : 'hutang';
+  window._dKind = d ? d.kind : (forceKind || 'hutang');
   document.getElementById('dKindH').classList.toggle('active', window._dKind === 'hutang');
   document.getElementById('dKindP').classList.toggle('active', window._dKind === 'piutang');
   document.getElementById('debtModal').classList.add('open');
@@ -1206,7 +1295,7 @@ function saveNewDebt() {
   const total = parseNum(document.getElementById('dTotal').value);
   const paid = parseNum(document.getElementById('dPaid').value);
   const due = document.getElementById('dDue').value || '';
-  if (!name || total <= 0) { toast('Isi nama & nominal dulu'); return; }
+  if (!name) { toast('Isi nama dulu'); return; }
   if (_editDebtId) {
     const d = DATA.debts.find(x => x.id === _editDebtId);
     if (d) { d.name = name; d.kind = window._dKind; d.total = total; d.paid = paid; d.due = due; }
@@ -1216,8 +1305,8 @@ function saveNewDebt() {
     selDebt = nd.id;
   }
   save(); closeModal('debtModal'); renderAll();
-  if (document.getElementById('catatModal').classList.contains('open')) setTxType('debt_pay', document.querySelector('[data-txtype=debt_pay]'));
-  toast(_editDebtId ? 'Hutang diperbarui ✓' : 'Hutang ditambahkan 💳');
+  if (document.getElementById('catatModal').classList.contains('open')) setTxType('debt', document.querySelector('[data-txtype=debt]'));
+  toast(_editDebtId ? 'Catatan diperbarui ✓' : 'Catatan ditambahkan ✓');
 }
 function delDebt(id) {
   if (!confirm('Hapus catatan hutang ini?')) return;
